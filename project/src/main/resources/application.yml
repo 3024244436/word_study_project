@@ -1,0 +1,28 @@
+server:
+  port: 8040
+
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/vocab?useUnicode=true&characterEncoding=utf8&useSSL=false}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:root}
+    driver-class-name: com.mysql.jdbc.Driver
+    hikari:
+      connection-init-sql: SET NAMES utf8mb4
+
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:vocab-dev-only-secret-change-me-please-0123456789}
+    expiration-ms: ${JWT_EXPIRATION_MS:604800000}
