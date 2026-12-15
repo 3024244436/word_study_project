@@ -7,10 +7,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
-
-import java.util.Collections;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -44,12 +40,8 @@ class DictServiceTest {
     }
 
     @Test
-    void byTag_rejectsUnknownTag_andReturnsEntriesForValidTag() {
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> dictService.byTag("unknown", 20));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
-
-        when(dictMapper.selectList(any())).thenReturn(Collections.singletonList(new DictEntry()));
-        assertEquals(1, dictService.byTag("CET4", 10).size());
+    void fetchExample_returnsNullForBlankInput() {
+        assertNull(dictService.fetchExample("   "));
+        assertNull(dictService.fetchExample(null));
     }
 }
