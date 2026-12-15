@@ -1,35 +1,44 @@
 package com.vocab.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.vocab.entity.ReviewLog;
 import com.vocab.mapper.ReviewLogMapper;
-import com.vocab.mapper.UserMapper;
-import com.vocab.mapper.WordMapper;
 import org.springframework.stereotype.Service;
 
-import java.util.Map;
+import java.time.LocalDate;
 
+/** Maintains per-day review_log rows to enforce daily new/review limits (US-10). */
 @Service
 public class StatsService {
 
     private final ReviewLogMapper logMapper;
-    private final WordMapper wordMapper;
-    private final UserMapper userMapper;
 
-    public StatsService(ReviewLogMapper logMapper, WordMapper wordMapper, UserMapper userMapper) {
+    public StatsService(ReviewLogMapper logMapper) {
         this.logMapper = logMapper;
-        this.wordMapper = wordMapper;
-        this.userMapper = userMapper;
     }
 
     public ReviewLog todayLog(Long userId) {
-        throw new UnsupportedOperationException("TDD Red: StatsService.todayLog not implemented");
+        return logMapper.selectOne(new LambdaQueryWrapper<ReviewLog>()
+                .eq(ReviewLog::getUserId, userId)
+                .eq(ReviewLog::getLogDate, LocalDate.now())
+                .last("LIMIT 1"));
     }
 
     public void record(Long userId, boolean wasNew, boolean correct) {
-        throw new UnsupportedOperationException("TDD Red: StatsService.record not implemented");
-    }
-
-    public Map<String, Object> stats(Long userId) {
-        throw new UnsupportedOperationException("TDD Red: StatsService.stats not implemented");
+        ReviewLog log = todayLog(userId);
+        if (log == null) {
+            log = new ReviewLog();
+            log.setUserId(userId);
+            log.setLogDate(LocalDate.now());
+            log.setReviewed(1);
+            log.setCorrect(correct ? 1 : 0);
+            log.setNewCount(wasNew ? 1 : 0);
+            logMapper.insert(log);
+        } else {
+            log.setReviewed(log.getReviewed() + 1);
+            log.setCorrect(log.getCorrect() + (correct ? 1 : 0));
+            log.setNewCount(log.getNewCount() + (wasNew ? 1 : 0));
+            logMapper.updateById(log);
+        }
     }
 }

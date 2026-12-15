@@ -5,7 +5,7 @@ import { useAuthStore } from '../stores/auth'
 import { useWordbooksStore } from '../stores/wordbooks'
 import { useWordsStore } from '../stores/words'
 
-describe('Pinia stores (TDD Red)', () => {
+describe('Pinia stores (TDD Green)', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     localStorage.clear()
@@ -34,12 +34,13 @@ describe('Pinia stores (TDD Red)', () => {
     expect(words.words).toEqual([])
   })
 
-  it('wordbooks store computes totalDue and reloads after add', async () => {
+  it('wordbooks store computes totalDue and reloads after add and remove', async () => {
     const listSpy = vi.spyOn(api, 'listWordbooks').mockResolvedValue([
       { id: 1, name: 'CET4', due: 12 },
       { id: 2, name: 'GRE', due: 8 }
     ])
     const createSpy = vi.spyOn(api, 'createWordbook').mockResolvedValue({ id: 3, name: 'IELTS', due: 0 })
+    const deleteSpy = vi.spyOn(api, 'deleteWordbook').mockResolvedValue()
 
     const store = useWordbooksStore()
     await store.load()
@@ -50,6 +51,10 @@ describe('Pinia stores (TDD Red)', () => {
     await store.add({ name: 'IELTS', color: '#6d86ff', dailyTarget: 20 })
     expect(createSpy).toHaveBeenCalledTimes(1)
     expect(listSpy).toHaveBeenCalledTimes(2)
+
+    await store.remove(1)
+    expect(deleteSpy).toHaveBeenCalledWith(1)
+    expect(listSpy).toHaveBeenCalledTimes(3)
   })
 
   it('words store loads by wordbookId and attaches bookId on add', async () => {

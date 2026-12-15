@@ -1,25 +1,40 @@
 import { defineStore } from 'pinia'
+import api from '../api'
+import { toast } from '../toast'
+import { t } from '../i18n'
 
 export const useWordbooksStore = defineStore('wordbooks', {
   state: () => ({
     books: []
   }),
   getters: {
-    totalDue: () => -1,
-    byId: () => () => null
+    totalDue: (state) => state.books.reduce((sum, b) => sum + (b.due || 0), 0),
+    byId: (state) => (id) => state.books.find(b => b.id === id) || null
   },
   actions: {
     async load() {
-      throw new Error('TDD Red: wordbooks.load not implemented')
+      try {
+        this.books = await api.listWordbooks()
+      } catch (e) { /* handled by interceptor */ }
     },
-    async add() {
-      throw new Error('TDD Red: wordbooks.add not implemented')
+    async add({ name, color, dailyTarget }) {
+      try {
+        await api.createWordbook({ name, color, dailyTarget })
+        await this.load()
+      } catch (e) { /* handled by interceptor */ }
     },
-    async update() {
-      throw new Error('TDD Red: wordbooks.update not implemented')
+    async update(id, patch) {
+      try {
+        await api.updateWordbook(id, patch)
+        await this.load()
+      } catch (e) { /* handled by interceptor */ }
     },
-    async remove() {
-      throw new Error('TDD Red: wordbooks.remove not implemented')
+    async remove(id) {
+      try {
+        await api.deleteWordbook(id)
+        await this.load()
+        toast.success(t('book.deleted'))
+      } catch (e) { /* handled by interceptor */ }
     }
   }
 })

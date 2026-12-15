@@ -1,6 +1,5 @@
 package com.vocab.controller;
 
-import com.vocab.dto.PresetRequest;
 import com.vocab.dto.WordbookDto;
 import com.vocab.entity.Wordbook;
 import com.vocab.security.SecurityUtil;
@@ -34,12 +33,6 @@ public class WordbookController {
     @PostMapping
     public WordbookDto create(@RequestBody Wordbook body) {
         return service.create(body, SecurityUtil.currentUserId());
-    }
-
-    @PostMapping("/preset")
-    public WordbookDto preset(@RequestBody PresetRequest req) {
-        int limit = req.getLimit() == null ? 300 : req.getLimit();
-        return service.createPreset(req.getTag(), req.getName(), limit, req.getColor(), req.getDailyTarget(), SecurityUtil.currentUserId());
     }
 
     @PutMapping("/{id}")

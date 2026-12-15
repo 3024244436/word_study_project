@@ -3,6 +3,8 @@ target/
 *.jar
 .idea/
 *.iml
+.env
+src/main/resources/application-local.yml
 vocab-vue/node_modules/
 vocab-vue/dist/
 .DS_Store
