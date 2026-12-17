@@ -1,8 +1,8 @@
 # Vocab-Study TDD 需求、接口与测试基线（Red → Green → Refactor）
 
-> **依据文档**：[项目定义文档.md](项目定义文档.md)（已裁剪 US-03 预置词书、US-08 词根词缀、US-09 学习统计，保留 7 条核心用户故事、5 张表、23 个接口）  
+> **依据文档**　[项目定义](项目定义文档.md)列出七条故事、五张表和 23 个接口。历史编号见[需求追踪](../Sprint2/需求追踪.md)。
 > **工程规范**：[工程实践与质量管理.md](工程实践与质量管理.md)  
-> **当前阶段**：**TDD Refactor（重构完成）** —— 在全部自动化测试绿灯保护下完成完整前端视图/组件落地、后端编译告警消除与代码结构整理，并通过 Maven 测试、Vitest 单测与 Vite 生产构建验证。
+> **验证结果**　提交 `662a100` 自带的后端 32 项与前端 13 项测试通过，构建成功。新增边界检查发现两项差异，详见[测试报告](../Sprint2/测试报告.md)。
 
 ---
 
@@ -12,9 +12,9 @@
 | :--- | :--- | :--- | :--- |
 | **US-01 账号鉴权** | `POST /api/auth/register`<br>`POST /api/auth/login`<br>`GET /api/auth/me`<br>`JwtService` / `LoginRateLimiter` | 1. 用户名去空格非空，重名返回 `400`；密码 ≥ 6 位且同时含字母与数字，BCrypt 加密存储。<br>2. 登录校验凭证，失败抛 `401` 并累计失败次数；连续 8 次失败触发 `429` 锁定；成功清零计数。<br>3. `JwtService` 生成 HS256 Token 并解析 `userId`，非法/篡改 Token 抛异常。<br>4. 未带有效 Token 访问业务接口返回 `401`。 | `UserServiceTest`<br>`JwtServiceTest`<br>`LoginRateLimiterTest`<br>`ApiContractMockMvcTest` |
 | **US-02 单词本** | `GET /api/wordbooks`<br>`POST /api/wordbooks`<br>`PUT /api/wordbooks/{id}`<br>`DELETE /api/wordbooks/{id}` | 1. 列表返回每本词书的 `total` / `due` / `learned` / `mastered` 统计。<br>2. 名称必填（空抛 `400`），默认颜色 `#6d86ff`，`dailyTarget` 裁剪至 `[0, 500]`。<br>3. 修改/删除校验归属权（非本人/不存在抛 `404`），删除时级联删除所属单词。 | `WordbookServiceTest`<br>`ApiContractMockMvcTest` |
-| **US-04 单词管理** | `GET/POST /api/words`<br>`GET/PUT/DELETE /api/words/{id}`<br>`POST /api/words/batch`<br>`POST /api/words/backfill-examples`<br>`GET /api/dict/lookup`<br>`GET /api/dict/example` | 1. 新增校验 `term`、`wordbookId` 及词书归属权，初始化 `reps=0, intervalDays=0, ease=2.5, wrong=0, wrongCount=0, mastered=0, dueDate=today`。<br>2. 批量添加跳过空白词条并返回 `{ added }`。<br>3. 例句游标回填按 `afterId` 递增扫描，`limit` 上限 40，返回 `{ filled, scanned, lastId, done }`。<br>4. 查词空白返回 `null`，非空按去空格词条精确查询。 | `WordServiceTest`<br>`DictServiceTest`<br>`ApiContractMockMvcTest` |
-| **US-05 间隔重复**<br>**US-06 错题本**<br>**US-07 斩词** | `GET /api/review/due`<br>`GET /api/review/quiz`<br>`POST /api/review/{id}?grade=`<br>`POST/DELETE /api/review/{id}/master` | 1. 艾宾浩斯阶梯 `{1, 2, 4, 7, 15, 30, 60, 120}` 天：<br>   - `again(2)`：重置 `reps=0, intervalDays=0, dueDate=today`，`wrong=1, wrongCount+1`。<br>   - `hard(3)/good(4)`：`reps+1`，查表更新间隔并清除 `wrong=0`。<br>   - `easy(5)`：`reps+2`（跳两级）。<br>   - 答对且 `reps >= 8` 自动毕业 `mastered=1`。<br>   - 非法 `grade` 抛 `400`。<br>2. `setMastered(true)` 置 `mastered=1, wrong=0`；`false` 重置 `reps=0, intervalDays=0, dueDate=today`。<br>3. `quiz`：错题模式无视上限；正常模式优先复习词再补新词并受每日上限约束；`extra=true` 忽略上限；每题生成 ≤ 3 干扰项 + 正确答案，首学词 `fresh=true`。 | `ReviewServiceTest`<br>`ApiContractMockMvcTest` |
-| **US-10 每日上限** | `GET /api/settings`<br>`PUT /api/settings`<br>`StatsService`（当日日志记录） | 1. `updateSettings` 将 `dailyNewLimit` 限幅 `[0, 500]`，`dailyReviewLimit` 限幅 `[0, 2000]`。<br>2. 每次复习通过 `review_log` 累加当日 `reviewed` / `correct` / `newCount`，供出题时实时扣减配额。 | `UserServiceTest`<br>`DailyLogServiceTest`<br>`ApiContractMockMvcTest` |
+| **US-03 单词管理** | `GET/POST /api/words`<br>`GET/PUT/DELETE /api/words/{id}`<br>`POST /api/words/batch`<br>`POST /api/words/backfill-examples`<br>`GET /api/dict/lookup`<br>`GET /api/dict/example` | 1. 新增校验 `term`、`wordbookId` 及词书归属权，初始化 `reps=0, intervalDays=0, ease=2.5, wrong=0, wrongCount=0, mastered=0, dueDate=today`。<br>2. 批量添加跳过空白词条并返回 `{ added }`。<br>3. 例句游标回填按 `afterId` 递增扫描，`limit` 上限 40，返回 `{ filled, scanned, lastId, done }`。<br>4. 查词空白返回 `null`，非空按去空格词条精确查询。 | `WordServiceTest`<br>`DictServiceTest`<br>`ApiContractMockMvcTest` |
+| **US-04 间隔重复**<br>**US-05 错题本**<br>**US-06 斩词** | `GET /api/review/due`<br>`GET /api/review/quiz`<br>`POST /api/review/{id}?grade=`<br>`POST/DELETE /api/review/{id}/master` | 1. 艾宾浩斯阶梯 `{1, 2, 4, 7, 15, 30, 60, 120}` 天：<br>   - `again(2)`：重置 `reps=0, intervalDays=0, dueDate=today`，`wrong=1, wrongCount+1`。<br>   - `hard(3)/good(4)`：`reps+1`，查表更新间隔并清除 `wrong=0`。<br>   - `easy(5)`：`reps+2`（跳两级）。<br>   - 答对且 `reps >= 8` 自动毕业 `mastered=1`。<br>   - 非法 `grade` 抛 `400`。<br>2. `setMastered(true)` 置 `mastered=1, wrong=0`；`false` 重置 `reps=0, intervalDays=0, dueDate=today`。<br>3. `quiz`：错题模式无视上限；正常模式优先复习词再补新词并受每日上限约束；`extra=true` 忽略上限；每题生成 ≤ 3 干扰项 + 正确答案，首学词 `fresh=true`。 | `ReviewServiceTest`<br>`ApiContractMockMvcTest` |
+| **US-07 每日上限** | `GET /api/settings`<br>`PUT /api/settings`<br>`StatsService`（当日日志记录） | 1. `updateSettings` 将 `dailyNewLimit` 限幅 `[0, 500]`，`dailyReviewLimit` 限幅 `[0, 2000]`。<br>2. 每次复习通过 `review_log` 累加当日 `reviewed` / `correct` / `newCount`，供出题时实时扣减配额。 | `UserServiceTest`<br>`DailyLogServiceTest`<br>`ApiContractMockMvcTest` |
 
 ---
 
