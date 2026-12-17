@@ -137,7 +137,7 @@ class ReviewServiceTest {
     }
 
     @Test
-    void quiz_buildsUpToThreeDistractors_marksFresh_andRespectsDailyCaps() {
+    void quiz_buildsExactlyThreeDistractors_marksFresh_andRespectsDailyCaps() {
         User u = new User();
         u.setId(10L);
         u.setDailyNewLimit(1);
@@ -178,6 +178,33 @@ class ReviewServiceTest {
         assertEquals(4, questions.get(0).getOptions().size());
         assertTrue(questions.get(0).getOptions().contains("检查；视察"));
         assertTrue(questions.get(0).getTermOptions().contains("inspect"));
+    }
+
+    @Test
+    void quiz_fillsMissingChoicesAndRejectsAmbiguousPairs() {
+        Word target = new Word();
+        target.setTerm("Lantern");
+        target.setMeaning("灯笼；照明；其他");
+        Word sameTerm = new Word();
+        sameTerm.setTerm("lantern");
+        sameTerm.setMeaning("提灯");
+        Word sameLabel = new Word();
+        sameLabel.setTerm("light");
+        sameLabel.setMeaning("灯笼；照明；不同");
+        Word other = new Word();
+        other.setTerm("orbit");
+        other.setMeaning("轨道");
+        when(wordMapper.selectList(any())).thenReturn(Collections.singletonList(target))
+                .thenReturn(Arrays.asList(target, sameTerm, sameLabel, other));
+        QuizQuestion q = reviewService.quiz(10L, null, true, false, 20).get(0);
+        assertEquals(4, q.getOptions().size());
+        assertEquals(4, q.getTermOptions().size());
+        assertEquals(4, q.getOptions().stream().distinct().count());
+        assertEquals(4, q.getTermOptions().stream().distinct().count());
+        assertTrue(q.getOptions().containsAll(Arrays.asList("灯笼；照明", "轨道")));
+        assertTrue(q.getTermOptions().containsAll(Arrays.asList("Lantern", "orbit")));
+        assertFalse(q.getOptions().contains("提灯"));
+        assertFalse(q.getTermOptions().contains("light"));
     }
 
     @Test

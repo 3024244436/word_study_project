@@ -48,6 +48,7 @@ describe('StudyView & i18n behavior (TDD Green)', () => {
     expect(wrapper.vm.questions).toHaveLength(1)
     expect(wrapper.vm.shortMeaning('vt. 检查；视察；审查')).toBe('vt. 检查；视察')
 
+    await wrapper.get('.start-quiz').trigger('click')
     wrapper.vm.choose('vt. 检查；视察；审查')
     expect(gradeSpy).toHaveBeenCalledWith(101, 'good')
     expect(wrapper.vm.right).toBe(1)
@@ -59,7 +60,7 @@ describe('StudyView & i18n behavior (TDD Green)', () => {
         id: 102,
         term: 'reject',
         meaning: '拒绝',
-        options: ['拒绝', '接受'],
+        options: ['拒绝', '接受', '检查', '运输'],
         termOptions: ['reject', 'accept'],
         fresh: false
       }

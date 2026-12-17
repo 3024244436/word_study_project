@@ -16,7 +16,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Random;
+import java.util.Arrays;
 
 @Service
 public class ReviewService {
@@ -74,29 +74,36 @@ public class ReviewService {
                 .isNotNull(Word::getMeaning)
                 .ne(Word::getMeaning, "")
                 .last("LIMIT 800"));
-        List<String> meanings = new ArrayList<>();
-        List<String> terms = new ArrayList<>();
-        for (Word word : pool) {
-            String shortDef = shortMeaning(word.getMeaning());
-            if (!shortDef.isEmpty() && !meanings.contains(shortDef)) {
-                meanings.add(shortDef);
-            }
-            if (word.getTerm() != null && !terms.contains(word.getTerm())) {
-                terms.add(word.getTerm());
-            }
-        }
-
-        Random random = new Random();
         List<QuizQuestion> questions = new ArrayList<>();
         for (Word word : targets) {
             String correctMeaning = shortMeaning(word.getMeaning());
+            List<String> meanings = new ArrayList<>(4);
+            List<String> terms = new ArrayList<>(4);
+            meanings.add(correctMeaning);
+            terms.add(word.getTerm());
+            List<Word> candidates = new ArrayList<>(pool);
+            Collections.shuffle(candidates);
+            for (Word candidate : candidates) {
+                addDistractor(terms, meanings, candidate.getTerm(), shortMeaning(candidate.getMeaning()));
+                if (terms.size() == 4) break;
+            }
+            if (terms.size() < 4) {
+                List<String[]> reserve = new ArrayList<>(RESERVE);
+                Collections.shuffle(reserve);
+                for (String[] pair : reserve) {
+                    addDistractor(terms, meanings, pair[0], pair[1]);
+                    if (terms.size() == 4) break;
+                }
+            }
+            Collections.shuffle(terms);
+            Collections.shuffle(meanings);
             questions.add(new QuizQuestion(
                     word.getId(),
                     word.getTerm(),
                     word.getPhonetic(),
                     correctMeaning,
-                    buildOptions(correctMeaning, meanings, random),
-                    buildOptions(word.getTerm(), terms, random),
+                    meanings,
+                    terms,
                     word.getExample(),
                     word.getLastReviewedAt() == null));
         }
@@ -202,19 +209,24 @@ public class ReviewService {
         return targets;
     }
 
-    private List<String> buildOptions(String correct, List<String> pool, Random random) {
-        List<String> shuffled = new ArrayList<>(pool);
-        Collections.shuffle(shuffled, random);
-        List<String> options = new ArrayList<>();
-        for (String candidate : shuffled) {
-            if (options.size() >= 3) break;
-            if (candidate != null && !candidate.equals(correct)) {
-                options.add(candidate);
-            }
+    // Independent of ECDICT installation and other users' vocabulary.
+    private static final List<String[]> RESERVE = Arrays.asList(
+            new String[]{"lantern", "灯笼"}, new String[]{"island", "岛屿"},
+            new String[]{"bridge", "桥梁"}, new String[]{"pencil", "铅笔"},
+            new String[]{"forest", "森林"}, new String[]{"planet", "行星"},
+            new String[]{"mirror", "镜子"}, new String[]{"ticket", "票"},
+            new String[]{"pillow", "枕头"}, new String[]{"castle", "城堡"},
+            new String[]{"river", "河流"}, new String[]{"window", "窗户"});
+
+    // Keep both directions unambiguous even after shortening definitions.
+    private void addDistractor(List<String> terms, List<String> meanings, String term, String meaning) {
+        if (term == null || term.trim().isEmpty() || meaning.isEmpty()) return;
+        for (int i = 0; i < terms.size(); i++) {
+            if (term.trim().equalsIgnoreCase(terms.get(i).trim())
+                    || meaning.equalsIgnoreCase(meanings.get(i))) return;
         }
-        options.add(correct);
-        Collections.shuffle(options, random);
-        return options;
+        terms.add(term.trim());
+        meanings.add(meaning);
     }
 
     private String shortMeaning(String raw) {

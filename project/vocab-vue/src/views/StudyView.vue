@@ -55,49 +55,62 @@
     <div v-else class="study-wrap">
       <div class="study-top">
         <span class="remaining">{{ $t('study.remaining', { n: questions.length - i }) }}</span>
-        <button v-if="!answered" class="i-know" @click="iKnow">{{ $t('study.iKnow') }}</button>
+        <button v-if="!answered && !preview" class="i-know" @click="iKnow">{{ $t('study.iKnow') }}</button>
       </div>
 
-      <div class="prompt">
-        <template v-if="mode === 'recognize'">
-          <div class="p-term">{{ current.term }}</div>
-          <div v-if="current.phonetic" class="p-phon">{{ current.phonetic }}</div>
-          <button class="speak-btn" @click="speakCurrent" aria-label="Play">🔊</button>
-        </template>
-        <template v-else>
-          <div class="p-meaning">{{ shortMeaning(current.meaning) }}</div>
-          <div v-if="answered" class="p-answer">
-            {{ current.term }}
-            <button class="speak-inline" @click="speakCurrent" aria-label="Play">🔊</button>
-          </div>
-        </template>
-        <div v-if="answered && current.example" class="ex-reveal">{{ current.example }}</div>
+      <div v-if="preview" class="prompt preview">
+        <span class="remaining">{{ $t('study.newWord') }}</span>
+        <div class="p-term">{{ current.term }}</div>
+        <div v-if="current.phonetic" class="p-phon">{{ current.phonetic }}</div>
+        <button class="speak-btn" @click="speakCurrent" aria-label="Play">🔊</button>
+        <div class="p-meaning">{{ current.meaning }}</div>
+        <div v-if="current.example" class="ex-reveal">{{ current.example }}</div>
+        <button class="btn-primary start-quiz" @click="beginQuiz">{{ $t('study.beginQuiz') }}</button>
       </div>
 
-      <div v-if="mode === 'spell'" class="spell">
-        <input
-          ref="spellInput" v-model="typed" class="spell-input" :class="spellClass"
-          :disabled="answered" :placeholder="$t('study.typePlaceholder')" autocapitalize="off" autocomplete="off"
-          @keyup.enter="checkSpell"
-        />
-        <button v-if="!answered" class="btn-primary" :disabled="!typed.trim()" @click="checkSpell">{{ $t('study.checkAnswer') }}</button>
-      </div>
+      <template v-else>
+        <div class="prompt">
+          <template v-if="mode === 'recognize'">
+            <div class="p-term">{{ current.term }}</div>
+            <div v-if="current.phonetic" class="p-phon">{{ current.phonetic }}</div>
+            <button class="speak-btn" @click="speakCurrent" aria-label="Play">🔊</button>
+          </template>
+          <template v-else>
+            <div v-if="current.meaning" class="p-meaning">{{ shortMeaning(current.meaning) }}</div>
+            <button v-else class="speak-btn" @click="speakCurrent" aria-label="Play">🔊</button>
+            <div v-if="answered" class="p-answer">
+              {{ current.term }}
+              <button class="speak-inline" @click="speakCurrent" aria-label="Play">🔊</button>
+            </div>
+          </template>
+          <div v-if="answered && current.example" class="ex-reveal">{{ current.example }}</div>
+        </div>
 
-      <div v-else class="options-grid">
-        <button
-          v-for="(opt, idx) in choices"
-          :key="idx"
-          class="option"
-          :class="optionClass(opt)"
-          :disabled="answered"
-          @click="choose(opt)"
-        >{{ mode === 'recognize' ? shortMeaning(opt) : opt }}</button>
-      </div>
+        <div v-if="spelling" class="spell">
+          <input
+            ref="spellInput" v-model="typed" class="spell-input" :class="spellClass"
+            :disabled="answered" :placeholder="$t('study.typePlaceholder')" autocapitalize="off" autocomplete="off"
+            @keyup.enter="checkSpell"
+          />
+          <button v-if="!answered" class="btn-primary" :disabled="!typed.trim()" @click="checkSpell">{{ $t('study.checkAnswer') }}</button>
+        </div>
 
-      <div v-if="answered && nextDays !== null" class="next-hint">
-        {{ nextDays === 0 ? $t('study.relearn') : $t('study.nextDays', { n: nextDays }) }}
-      </div>
-      <button v-if="answered && !lastCorrect" class="btn-primary next" @click="next">{{ $t('study.next') }}</button>
+        <div v-else class="options-grid">
+          <button
+            v-for="(opt, idx) in choices"
+            :key="idx"
+            class="option"
+            :class="optionClass(opt)"
+            :disabled="answered"
+            @click="choose(opt)"
+          >{{ mode === 'recognize' ? shortMeaning(opt) : opt }}</button>
+        </div>
+
+        <div v-if="answered && nextDays !== null" class="next-hint">
+          {{ nextDays === 0 ? $t('study.relearn') : $t('study.nextDays', { n: nextDays }) }}
+        </div>
+        <button v-if="answered && !lastCorrect" class="btn-primary next" @click="next">{{ $t('study.next') }}</button>
+      </template>
     </div>
   </div>
 </template>
@@ -118,7 +131,7 @@ export default {
     return {
       scope: this.$route && this.$route.query && this.$route.query.book ? String(this.$route.query.book) : '',
       mode: localStorage.getItem('vocab-quiz-mode') || 'recognize',
-      questions: [], sessionTotal: 0, i: 0, chosen: null, answered: false, typed: '', exhausted: false,
+      previewSeen: false, questions: [], sessionTotal: 0, i: 0, chosen: null, answered: false, typed: '', exhausted: false,
       loading: true, finished: false, right: 0, lastCorrect: false, nextDays: null,
       displayPct: 0, ringC: 2 * Math.PI * 52
     }
@@ -129,9 +142,35 @@ export default {
   computed: {
     resultPct() { return this.sessionTotal ? Math.round((this.right / this.sessionTotal) * 100) : 0 },
     current() { return this.questions[this.i] || null },
+    preview() {
+      return this.current?.fresh && !this.current._relearn && !this.previewSeen
+    },
+    spelling() { return this.mode === 'spell' },
     choices() {
-      if (!this.current) return []
-      return this.mode === 'reverse' ? (this.current.termOptions || []) : (this.current.options || [])
+      if (!this.current || this.spelling) return []
+      const reverse = this.mode === 'reverse'
+      const options = (reverse ? this.current.termOptions : this.current.options) || []
+      const label = value => (reverse ? value.trim() : this.shortMeaning(value)).toLowerCase()
+      const unique = new Map([[label(this.correctValue), this.correctValue]])
+      for (const value of options) {
+        if (value && label(value) && !unique.has(label(value))) unique.set(label(value), value)
+      }
+      if (options.length === 4 && unique.size === 4 && options.includes(this.correctValue)) return options
+
+      // Older servers can return a partial question. Keep the selected quiz mode.
+      const reserve = reverse
+        ? ['camera', 'garden', 'elephant', 'notebook', 'bicycle', 'rainbow']
+        : ['相机', '花园', '大象', '笔记本', '自行车', '彩虹']
+      for (const value of reserve) {
+        if (unique.size >= 4) break
+        if (!unique.has(label(value))) unique.set(label(value), value)
+      }
+      const result = [...unique.values()].slice(0, 4)
+      for (let i = result.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[result[i], result[j]] = [result[j], result[i]]
+      }
+      return result
     },
     correctValue() {
       if (!this.current) return ''
@@ -216,16 +255,21 @@ export default {
       if (!this.questions.length) this.exhausted = true
     },
     resetCard() {
+      this.previewSeen = false
       this.chosen = null
       this.answered = false
       this.typed = ''
       this.lastCorrect = false
       this.nextDays = null
     },
+    beginQuiz() {
+      this.previewSeen = true
+      this.afterShow()
+    },
     afterShow() {
       if (!this.current) return
-      if (this.mode === 'recognize') this.speakCurrent()
-      if (this.mode === 'spell') this.$nextTick(() => { if (this.$refs.spellInput) this.$refs.spellInput.focus() })
+      if (this.preview || (!this.spelling && this.mode === 'recognize')) this.speakCurrent()
+      if (!this.preview && this.spelling) this.$nextTick(() => { if (this.$refs.spellInput) this.$refs.spellInput.focus() })
     },
     grade(correct) {
       this.answered = true
@@ -244,12 +288,12 @@ export default {
       }
     },
     choose(opt) {
-      if (this.answered || !this.current) return
+      if (this.preview || this.spelling || this.answered || !this.current) return
       this.chosen = opt
       this.grade(opt === this.correctValue)
     },
     checkSpell() {
-      if (this.answered || !this.current || !this.typed.trim()) return
+      if (this.preview || !this.spelling || this.answered || !this.current || !this.typed.trim()) return
       this.grade(this.typed.trim().toLowerCase() === (this.current.term || '').toLowerCase())
     },
     async iKnow() {
@@ -350,6 +394,8 @@ export default {
   padding: 12px; text-align: center; margin-bottom: 14px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
 }
+.prompt.preview { overflow-y: auto; justify-content: safe center; overflow-wrap: anywhere; }
+.preview .start-quiz { margin-top: 12px; width: min(100%, 320px); flex-shrink: 0; }
 .sk-prompt { flex: 1; min-height: 0; margin-bottom: 14px; border-radius: 18px; }
 .p-term { font-size: clamp(40px, 12vw, 56px); font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
 .p-phon { font-family: var(--mono, ui-monospace); font-size: 14px; color: var(--muted); }
