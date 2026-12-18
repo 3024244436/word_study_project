@@ -70,13 +70,12 @@
 
       <template v-else>
         <div class="prompt">
-          <template v-if="mode === 'recognize' && !spelling">
+          <template v-if="mode === 'recognize'">
             <div class="p-term">{{ current.term }}</div>
             <div v-if="current.phonetic" class="p-phon">{{ current.phonetic }}</div>
             <button class="speak-btn" @click="speakCurrent" aria-label="Play">🔊</button>
           </template>
           <template v-else>
-            <span v-if="spelling && mode !== 'spell'" class="remaining">{{ $t('study.fallback') }}</span>
             <div v-if="current.meaning" class="p-meaning">{{ shortMeaning(current.meaning) }}</div>
             <button v-else class="speak-btn" @click="speakCurrent" aria-label="Play">🔊</button>
             <div v-if="answered" class="p-answer">
@@ -146,14 +145,32 @@ export default {
     preview() {
       return this.current?.fresh && !this.current._relearn && !this.previewSeen
     },
-    spelling() {
-      if (this.mode === 'spell' || this.choices.length !== 4 || !this.choices.includes(this.correctValue)) return true
-      const labels = this.choices.map(opt => this.mode === 'reverse' ? opt?.trim() : this.shortMeaning(opt))
-      return labels.some(label => !label) || new Set(labels).size !== 4
-    },
+    spelling() { return this.mode === 'spell' },
     choices() {
-      if (!this.current) return []
-      return this.mode === 'reverse' ? (this.current.termOptions || []) : (this.current.options || [])
+      if (!this.current || this.spelling) return []
+      const reverse = this.mode === 'reverse'
+      const options = (reverse ? this.current.termOptions : this.current.options) || []
+      const label = value => (reverse ? value.trim() : this.shortMeaning(value)).toLowerCase()
+      const unique = new Map([[label(this.correctValue), this.correctValue]])
+      for (const value of options) {
+        if (value && label(value) && !unique.has(label(value))) unique.set(label(value), value)
+      }
+      if (options.length === 4 && unique.size === 4 && options.includes(this.correctValue)) return options
+
+      // Older servers can return a partial question. Keep the selected quiz mode.
+      const reserve = reverse
+        ? ['camera', 'garden', 'elephant', 'notebook', 'bicycle', 'rainbow']
+        : ['相机', '花园', '大象', '笔记本', '自行车', '彩虹']
+      for (const value of reserve) {
+        if (unique.size >= 4) break
+        if (!unique.has(label(value))) unique.set(label(value), value)
+      }
+      const result = [...unique.values()].slice(0, 4)
+      for (let i = result.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[result[i], result[j]] = [result[j], result[i]]
+      }
+      return result
     },
     correctValue() {
       if (!this.current) return ''

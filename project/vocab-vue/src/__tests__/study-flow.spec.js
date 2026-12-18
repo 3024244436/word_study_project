@@ -48,21 +48,18 @@ for (const mode of ['recognize', 'reverse']) {
   const key = mode === 'reverse' ? 'termOptions' : 'options'
   it.each([1, 2, 3, 4])('%s candidates in ' + mode, async count => {
     await openQuiz(mode, { [key]: card[key].slice(0, count) })
-    if (count === 4) {
-      expect(view.findAll('.option')).toHaveLength(4)
-      expect(view.find('input').exists()).toBe(false)
-      return
-    }
-    expect(view.find('.option').exists()).toBe(false)
-    expect(view.text()).not.toContain('orbit')
+    const buttons = view.findAll('.option')
+    const labels = buttons.map(button => button.text())
+    expect(buttons).toHaveLength(4)
+    expect(new Set(labels).size).toBe(4)
+    expect(labels).toContain(card[key][0])
+    expect(view.find('input').exists()).toBe(false)
     expect(localStorage.getItem('vocab-quiz-mode')).toBe(mode)
-    await view.get('input').setValue(' ORBIT ')
-    await view.get('input').trigger('keyup.enter')
-    await view.get('input').trigger('keyup.enter')
+    await buttons[labels.indexOf(card[key][0])].trigger('click')
     expect(api.grade).toHaveBeenCalledExactlyOnceWith(41, 'good')
   })
 }
 it('rejects visually duplicate meanings', async () => {
   await openQuiz('recognize', { options: ['轨道', '太阳', '天体；星球；甲', '天体；星球；乙'] })
-  expect(view.find('.spell-input').exists()).toBe(true)
+  expect(new Set(view.findAll('.option').map(b => b.text())).size).toBe(4)
 })
